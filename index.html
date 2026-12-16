@@ -1,0 +1,1299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Merge Jewels</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(900px 520px at 15% -10%, rgba(124,58,237,.38), transparent 60%),
+      radial-gradient(820px 520px at 95% 0%, rgba(219,39,119,.26), transparent 60%),
+      radial-gradient(700px 600px at 50% 115%, rgba(14,116,233,.24), transparent 60%),
+      linear-gradient(180deg, #171033 0%, #0d0824 55%, #09061c 100%);
+    color: #f4efff;
+    min-height: 100dvh;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    overflow-x: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .sparkle-bg { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .sparkle-bg i {
+    position: absolute; width: 3px; height: 3px; border-radius: 50%;
+    background: #ffe9a8; opacity: .0; animation: twinkle 3.6s ease-in-out infinite;
+  }
+  @keyframes twinkle { 0%,100% { opacity: 0; transform: scale(.6);} 50% { opacity: .85; transform: scale(1.25);} }
+  @media (prefers-reduced-motion: reduce) {
+    .sparkle-bg i, .gem-wrap.high svg, .buy-btn { animation: none !important; }
+  }
+  .app { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 10px 12px 18px; }
+
+  /* ---------- top bar ---------- */
+  .topbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 8px; margin-right: auto; min-height: 40px; }
+  .brand .gem-ico { width: 34px; height: 34px; filter: drop-shadow(0 2px 8px rgba(245,196,81,.55)); }
+  .brand h1 { font-size: 19px; margin: 0; letter-spacing: .4px; font-weight: 800;
+    background: linear-gradient(90deg,#ffe9a8,#f5c451 45%,#ff9ecf); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 4px 12px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(245,196,81,.35); border-radius: 999px;
+    font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .pill .lbl { font-size: 11px; font-weight: 600; color: #c9bdf5; text-transform: uppercase; letter-spacing: .6px; }
+  .coin-ico { width: 18px; height: 18px; flex: none; }
+  .icon-btn {
+    min-width: 40px; min-height: 40px; padding: 4px 10px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); color: #f4efff;
+    font-size: 15px; font-weight: 700; font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .icon-btn:active { transform: scale(.95); }
+  .icon-btn svg { width: 19px; height: 19px; }
+
+  /* ---------- quest ---------- */
+  .quest {
+    margin-top: 10px; display: flex; align-items: center; gap: 10px;
+    background: linear-gradient(90deg, rgba(245,196,81,.16), rgba(219,39,119,.12));
+    border: 1px solid rgba(245,196,81,.4); border-radius: 14px; padding: 8px 12px;
+  }
+  .quest .q-ico { width: 30px; height: 30px; flex: none; }
+  .quest .q-main { flex: 1; min-width: 0; }
+  .quest .q-text { font-size: 14px; font-weight: 700; line-height: 1.3; }
+  .quest .q-bar { height: 8px; border-radius: 99px; background: rgba(0,0,0,.4); margin-top: 5px; overflow: hidden; }
+  .quest .q-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg,#f5c451,#ff9ecf); transition: width .35s ease; }
+  .quest .q-reward { font-size: 13px; font-weight: 800; color: #ffe9a8; white-space: nowrap; text-align: right; }
+  .quest .q-reward small { display: block; color: #c9bdf5; font-weight: 600; font-size: 11px; }
+
+  /* ---------- layout ---------- */
+  .layout { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; align-items: start; }
+  @media (min-width: 900px) {
+    .layout { grid-template-columns: minmax(0,500px) 320px; justify-content: center; }
+    .side { position: sticky; top: 12px; }
+  }
+  .board-col { width: min(94vw, 540px); margin: 0 auto; }
+  @media (min-width: 900px) { .board-col { width: 100%; } }
+
+  .combo-row { height: 30px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .combo-badge {
+    font-weight: 900; font-size: 17px; color: #ffd166; letter-spacing: .5px;
+    text-shadow: 0 0 14px rgba(255,170,0,.65); opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s;
+  }
+  .combo-badge.on { opacity: 1; transform: scale(1); }
+  .combo-meter { width: 110px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; opacity: 0; transition: opacity .15s; }
+  .combo-meter.on { opacity: 1; }
+  .combo-meter i { display: block; height: 100%; background: linear-gradient(90deg,#ff9e00,#ffd166); width: 100%; }
+
+  /* ---------- board ---------- */
+  .board-frame {
+    background: linear-gradient(160deg, rgba(245,196,81,.5), rgba(124,58,237,.55) 45%, rgba(219,39,119,.45));
+    padding: 5px; border-radius: 22px;
+    box-shadow: 0 18px 44px rgba(0,0,0,.55), 0 0 34px rgba(124,58,237,.35);
+  }
+  .board {
+    position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    background: linear-gradient(180deg, #241547, #180e36);
+    border-radius: 18px; padding: 8px; touch-action: none;
+  }
+  .cell {
+    position: relative; aspect-ratio: 1 / 1; border-radius: 14px;
+    background: radial-gradient(120% 120% at 50% 20%, rgba(255,255,255,.09), rgba(255,255,255,.02) 60%), #2b1a56;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,.55), inset 0 -1px 0 rgba(255,255,255,.07);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cell.alt { background: radial-gradient(120% 120% at 50% 20%, rgba(255,255,255,.06), rgba(255,255,255,.01) 60%), #25154c; }
+  .cell.selected { outline: 3px solid #ffd166; outline-offset: -3px; box-shadow: 0 0 18px rgba(255,209,102,.55), inset 0 2px 8px rgba(0,0,0,.5); }
+  .cell.match-hint { outline: 3px solid rgba(74,222,128,.9); outline-offset: -3px; }
+  .cell.drop-hint { outline: 3px dashed rgba(255,233,168,.75); outline-offset: -3px; }
+  .gem-wrap { width: 90%; height: 90%; display: flex; align-items: center; justify-content: center; cursor: grab; position: relative; }
+  .gem-wrap svg { width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+  .gem-wrap.high svg { animation: bob 2.6s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0);} 50% { transform: translateY(-3px);} }
+  .gem-wrap.pop { animation: pop .38s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 0% { transform: scale(.2);} 60% { transform: scale(1.22);} 100% { transform: scale(1);} }
+  .gem-wrap.spawn { animation: spawn .34s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes spawn { 0% { transform: scale(0) rotate(-14deg); opacity: 0;} 100% { transform: scale(1) rotate(0); opacity: 1;} }
+  .gem-wrap.drag-src { opacity: .25; }
+  .tier-tag {
+    position: absolute; right: 1px; bottom: 0; min-width: 17px; height: 17px; padding: 0 4px;
+    border-radius: 99px; background: rgba(10,6,28,.78); border: 1px solid rgba(245,196,81,.6);
+    color: #ffe9a8; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .drag-ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%,-58%) scale(1.12); filter: drop-shadow(0 12px 16px rgba(0,0,0,.6)); }
+  .particle { position: absolute; pointer-events: none; z-index: 5; border-radius: 50%; }
+  .float-text {
+    position: absolute; z-index: 6; pointer-events: none; font-weight: 900; font-size: 16px; color: #ffe9a8;
+    text-shadow: 0 2px 6px rgba(0,0,0,.7); transform: translate(-50%,-50%); white-space: nowrap;
+  }
+  .hint-line { text-align: center; color: #c9bdf5; font-size: 13px; min-height: 20px; margin-top: 8px; line-height: 1.4; padding: 0 6px; }
+
+  /* ---------- controls ---------- */
+  .controls { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .buy-row { display: flex; gap: 10px; }
+  .buy-btn {
+    flex: 1; min-height: 58px; border: none; border-radius: 16px; cursor: pointer; font-family: inherit;
+    background: linear-gradient(180deg, #ffd166, #f59e0b); color: #3a2403;
+    font-size: 17px; font-weight: 900; letter-spacing: .3px; white-space: nowrap;
+    box-shadow: 0 6px 0 #b45309, 0 12px 24px rgba(245,158,11,.35);
+    display: flex; align-items: center; justify-content: center; gap: 9px; padding: 6px 10px;
+    animation: buyPulse 2.2s ease-in-out infinite;
+  }
+  @keyframes buyPulse { 0%,100% { filter: brightness(1);} 50% { filter: brightness(1.09);} }
+  .buy-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b45309; }
+  .buy-btn:disabled { filter: grayscale(.7) brightness(.75); animation: none; cursor: not-allowed; }
+  .buy-btn .cost { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,.16); border-radius: 99px; padding: 2px 10px; font-size: 15px; }
+  .buy-btn .cost img, .buy-btn .cost svg { width: 16px; height: 16px; }
+  .auto-box {
+    width: 118px; flex: none; border-radius: 16px; padding: 7px 10px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+    display: flex; flex-direction: column; justify-content: center; gap: 5px;
+  }
+  .auto-box .a-lbl { font-size: 12px; font-weight: 700; color: #c9bdf5; display: flex; justify-content: space-between; }
+  .auto-box .a-bar { height: 8px; border-radius: 99px; background: rgba(0,0,0,.45); overflow: hidden; }
+  .auto-box .a-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#38bdf8,#a78bfa); border-radius: 99px; }
+
+  .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tool-btn {
+    min-height: 62px; border-radius: 14px; cursor: pointer; font-family: inherit; color: #f4efff;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 5px 2px;
+    position: relative;
+  }
+  .tool-btn svg { width: 24px; height: 24px; }
+  .tool-btn .t-name { font-size: 12px; font-weight: 700; line-height: 1.1; }
+  .tool-btn .t-count {
+    position: absolute; top: 4px; right: 5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px;
+    background: #db2777; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  }
+  .tool-btn .t-price { font-size: 11px; color: #ffe9a8; font-weight: 700; display: inline-flex; gap: 3px; align-items: center; }
+  .tool-btn .t-price svg { width: 12px; height: 12px; }
+  .tool-btn.armed { outline: 3px solid #ffd166; outline-offset: -3px; background: rgba(245,196,81,.18); }
+  .tool-btn:active { transform: scale(.96); }
+
+  /* ---------- side panel ---------- */
+  .side { display: flex; flex-direction: column; gap: 12px; width: min(94vw, 540px); margin: 0 auto; }
+  @media (min-width: 900px) { .side { width: auto; margin: 0; } }
+  .panel {
+    background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.13);
+    border-radius: 18px; padding: 14px;
+  }
+  .panel h2 { margin: 0 0 10px; font-size: 15px; letter-spacing: .4px; color: #ffe9a8; display: flex; align-items: center; gap: 7px; }
+  .panel h2 svg { width: 18px; height: 18px; }
+  .evo-row { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+  .evo-row .evo-gem { width: 34px; height: 34px; position: relative; }
+  .evo-row .evo-gem svg { width: 100%; height: 100%; }
+  .evo-row .evo-gem.locked svg { filter: grayscale(1) brightness(.45); }
+  .evo-row .arrow { color: #8f7fd6; font-size: 13px; font-weight: 900; }
+  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .menu-btn {
+    min-height: 50px; border-radius: 14px; cursor: pointer; font-family: inherit; color: #f4efff;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+    font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px;
+  }
+  .menu-btn svg { width: 20px; height: 20px; }
+  .menu-btn:active { transform: scale(.97); }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; font-size: 13.5px; }
+  .stats-grid .s-row { display: flex; justify-content: space-between; gap: 8px; }
+  .stats-grid .s-k { color: #c9bdf5; }
+  .stats-grid .s-v { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  /* ---------- modal / toast ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 80; background: rgba(6,3,18,.72); backdrop-filter: blur(3px);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    width: min(94vw, 520px); max-height: 86dvh; overflow-y: auto; border-radius: 20px; padding: 18px;
+    background: linear-gradient(180deg, #2a1a5c, #1a0f3e);
+    border: 1px solid rgba(245,196,81,.45); box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  .modal h2 { margin: 0 0 4px; font-size: 20px; color: #ffe9a8; }
+  .modal .sub { color: #c9bdf5; font-size: 13.5px; margin: 0 0 14px; line-height: 1.5; }
+  .modal .close-row { display: flex; gap: 10px; margin-top: 16px; }
+  .big-btn {
+    flex: 1; min-height: 50px; border: none; border-radius: 14px; cursor: pointer; font-family: inherit;
+    background: linear-gradient(180deg,#ffd166,#f59e0b); color: #3a2403; font-size: 16px; font-weight: 900;
+    box-shadow: 0 4px 0 #b45309; padding: 8px 12px;
+  }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b45309; }
+  .ghost-btn {
+    flex: 1; min-height: 50px; border-radius: 14px; cursor: pointer; font-family: inherit;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); color: #f4efff;
+    font-size: 15px; font-weight: 800; padding: 8px 12px;
+  }
+  .codex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (min-width: 560px) { .codex-grid { grid-template-columns: repeat(4, 1fr); } }
+  .codex-item {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 14px;
+    padding: 10px 6px 8px; text-align: center;
+  }
+  .codex-item .c-gem { width: 54px; height: 54px; margin: 0 auto; }
+  .codex-item .c-gem svg { width: 100%; height: 100%; }
+  .codex-item.locked .c-gem svg { filter: grayscale(1) brightness(.4); }
+  .codex-item .c-name { font-size: 12.5px; font-weight: 800; margin-top: 5px; line-height: 1.25; }
+  .codex-item .c-meta { font-size: 11px; color: #c9bdf5; margin-top: 2px; }
+  .ach-list { display: flex; flex-direction: column; gap: 8px; }
+  .ach-item {
+    display: flex; gap: 11px; align-items: center; padding: 10px 12px; border-radius: 14px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+  }
+  .ach-item.done { border-color: rgba(245,196,81,.55); background: rgba(245,196,81,.1); }
+  .ach-item .a-medal { width: 38px; height: 38px; flex: none; }
+  .ach-item.done .a-medal { filter: drop-shadow(0 0 8px rgba(245,196,81,.7)); }
+  .ach-item:not(.done) .a-medal { filter: grayscale(1) brightness(.55); }
+  .ach-item .a-main { flex: 1; min-width: 0; }
+  .ach-item .a-name { font-weight: 800; font-size: 14.5px; }
+  .ach-item .a-desc { font-size: 12.5px; color: #c9bdf5; margin-top: 1px; }
+  .ach-item .a-prog { font-size: 12px; font-weight: 800; color: #ffe9a8; white-space: nowrap; }
+  .help-list { margin: 0; padding-left: 20px; line-height: 1.75; font-size: 14.5px; color: #e9e2ff; }
+  .celebrate-gem { width: 130px; height: 130px; margin: 6px auto; animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  .celebrate-gem svg { width: 100%; height: 100%; filter: drop-shadow(0 0 26px rgba(245,196,81,.8)); }
+  .center { text-align: center; }
+  .toasts { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 90; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: min(94vw, 460px); }
+  .toast {
+    background: linear-gradient(90deg, #3b256e, #2a1a5c); border: 1px solid rgba(245,196,81,.6);
+    color: #fff3d6; font-weight: 800; font-size: 14.5px; border-radius: 14px; padding: 10px 16px;
+    box-shadow: 0 12px 30px rgba(0,0,0,.5); text-align: center; animation: toastIn .3s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-14px) scale(.92);} to { opacity: 1; transform: none;} }
+  .toast.out { opacity: 0; transition: opacity .35s; }
+</style>
+</head>
+<body>
+<div class="sparkle-bg" id="sparkleBg" aria-hidden="true"></div>
+
+<!-- shared gem gradients -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="gemDefs"></defs></svg>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><span class="gem-ico" id="brandGem"></span><h1 id="brandTitle">Merge Jewels</h1></div>
+    <span class="pill" id="coinPill"></span>
+    <span class="pill" id="scorePill"></span>
+    <button class="icon-btn" id="soundBtn" type="button" aria-label="Sound"></button>
+    <button class="icon-btn" id="langBtn" type="button">中文</button>
+  </div>
+
+  <div class="quest" id="questBox"></div>
+
+  <div class="layout">
+    <div class="board-col">
+      <div class="combo-row">
+        <span class="combo-badge" id="comboBadge"></span>
+        <span class="combo-meter" id="comboMeter"><i id="comboFill"></i></span>
+      </div>
+      <div class="board-frame"><div class="board" id="board" role="grid" aria-label="Jewel board"></div></div>
+      <div class="hint-line" id="hintLine"></div>
+      <div class="controls">
+        <div class="buy-row">
+          <button class="buy-btn" id="buyBtn" type="button"></button>
+          <div class="auto-box">
+            <div class="a-lbl"><span id="autoLbl"></span><span id="autoSecs"></span></div>
+            <div class="a-bar"><div class="a-fill" id="autoFill"></div></div>
+          </div>
+        </div>
+        <div class="tools" id="toolsRow"></div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <section class="panel">
+        <h2 id="evoTitle"></h2>
+        <div class="evo-row" id="evoRow"></div>
+      </section>
+      <section class="panel">
+        <div class="menu-grid">
+          <button class="menu-btn" id="codexBtn" type="button"></button>
+          <button class="menu-btn" id="achBtn" type="button"></button>
+          <button class="menu-btn" id="helpBtn" type="button"></button>
+          <button class="menu-btn" id="newBtn" type="button"></button>
+        </div>
+      </section>
+      <section class="panel">
+        <h2 id="statsTitle"></h2>
+        <div class="stats-grid" id="statsGrid"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay" id="overlay"><div class="modal" id="modalBox" role="dialog" aria-modal="true"></div></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================== data ============================== */
+var COLS = 5, ROWS = 6, CELLS = COLS * ROWS, MAX_TIER = 12;
+var SAVE_KEY = "merge-jewels-save-v1";
+var AUTO_DROP_MS = 10000, COMBO_WINDOW_MS = 4500;
+
+var TIERS = [
+  null,
+  { en:"Crystal Shard", zh:"水晶碎片", shape:"shard",  c:["#e0f7ff","#7dd3fc","#0284c7"] },
+  { en:"Aquamarine",    zh:"海蓝宝石", shape:"drop",   c:["#ccfbf1","#2dd4bf","#0f766e"] },
+  { en:"Emerald",       zh:"翡翠",     shape:"emerald",c:["#bbf7d0","#22c55e","#15803d"] },
+  { en:"Sapphire",      zh:"蓝宝石",   shape:"hex",    c:["#bfdbfe","#3b82f6","#1d4ed8"] },
+  { en:"Amethyst",      zh:"紫水晶",   shape:"point",  c:["#e9d5ff","#a855f7","#7e22ce"] },
+  { en:"Topaz",         zh:"黄玉",     shape:"kite",   c:["#fef08a","#facc15","#ca8a04"] },
+  { en:"Ruby Heart",    zh:"红宝石之心",shape:"heart", c:["#fecdd3","#f43f5e","#be123c"] },
+  { en:"Opal",          zh:"欧泊",     shape:"oval",   c:["#ffffff","#f9a8d4","#818cf8"] },
+  { en:"Diamond",       zh:"钻石",     shape:"diamond",c:["#ffffff","#bae6fd","#38bdf8"] },
+  { en:"Star Diamond",  zh:"星钻",     shape:"star",   c:["#fef9c3","#fbbf24","#d97706"] },
+  { en:"Royal Gem",     zh:"皇家宝石", shape:"royal",  c:["#f5d0fe","#d946ef","#86198f"] },
+  { en:"Crown Jewel",   zh:"皇冠宝石", shape:"crown",  c:["#fff7cc","#f5c451","#b45309"] }
+];
+
+var I18N = {
+  en: {
+    title:"Merge Jewels", coins:"Coins", score:"Score", best:"Best",
+    quest:"Quest", reward:"Reward", questDone:"Quest complete!",
+    buy:"Mine a Jewel", autoDrop:"Free jewel", ready:"Ready!",
+    hintStart:"Drag two matching jewels together — or tap one, then tap its twin — to merge them into a higher jewel!",
+    hintFull:"Board is full! Merge a pair, sell, or use a tool to make room.",
+    hintToolHammer:"Hammer armed: tap a jewel to smash it.",
+    hintToolWand:"Magic wand armed: tap a jewel to upgrade it by one tier.",
+    hintSell:"Sell mode: tap a jewel to sell it for coins.",
+    hintSelected:"Now tap the matching jewel to merge, or an empty cell to move.",
+    hammer:"Hammer", shuffle:"Shuffle", wand:"Wand", sell:"Sell",
+    evoTitle:"Evolution", codex:"Collection", achievements:"Achievements", help:"How to Play", newGame:"New Game",
+    stats:"Your Jeweler Stats", statMerges:"Merges", statHighest:"Highest jewel", statBought:"Jewels mined",
+    statBestCombo:"Best combo", statQuests:"Quests done", statEarned:"Coins earned",
+    combo:"COMBO", notEnough:"Not enough coins!", boardFull:"Board is full!",
+    soldFor:"+{n} coins", smashed:"Smashed!", upgraded:"Upgraded!", shuffled:"Board shuffled!",
+    newJewel:"New jewel discovered!", achUnlocked:"Achievement unlocked!",
+    codexTitle:"Jewel Collection", codexSub:"Merge your way up all 12 tiers, from a tiny crystal shard to the legendary Crown Jewel.",
+    locked:"???", created:"Created ×{n}", notYet:"Not yet created", tier:"Tier {n}",
+    achTitle:"Achievements", achSub:"Complete feats to earn bonus coins.",
+    helpTitle:"How to Play",
+    helpLines:[
+      "Mine jewels with coins, and a free jewel drops in every 10 seconds.",
+      "Drag two identical jewels together (or tap one, then its twin) to merge them into the next tier. There are 12 tiers to discover!",
+      "Merging earns coins and score. Merge quickly in a row to build a COMBO multiplier for bigger rewards.",
+      "Complete quests for coins and tools. Hammer smashes a jewel, Shuffle rearranges the board, the Wand upgrades a jewel, and Sell turns a jewel into coins.",
+      "If the board fills up with no matching pair, your run ends — keep merging to stay alive!",
+      "Your progress saves automatically on this device."
+    ],
+    close:"Close", resetProgress:"Reset all progress",
+    resetConfirmTitle:"Start over?", resetConfirmSub:"This erases your board, coins, collection and achievements on this device.",
+    cancel:"Cancel", yesReset:"Yes, reset",
+    newConfirmTitle:"New game?", newConfirmSub:"Start a fresh board. Your coins, collection, achievements and best score are kept.",
+    yesNew:"Start fresh",
+    stuckTitle:"Board Jammed!", stuckSub:"No matching pair and no empty cell. Smash the 6 lowest jewels to keep playing, or start a fresh board.",
+    rescue:"Smash 6 lowest (free)", freshBoard:"Fresh board",
+    crownTitle:"THE CROWN JEWEL!", crownSub:"You merged your way to the legendary tier-12 Crown Jewel. You are a true master jeweler — keep going for an even bigger score!",
+    royalBlast:"Royal Blast!",
+    questText:{
+      merges:"Merge jewels {n} times", createTier:"Create a Tier {n} jewel", buy:"Mine {n} jewels",
+      earn:"Earn {n} coins total", combo:"Reach a ×{n} combo", score:"Reach {n} score",
+      highest:"Own a Tier {n} jewel", tools:"Use tools {n} times"
+    },
+    ach:{
+      firstMerge:["First Merge","Merge any two jewels"],
+      merge50:["Merge Artist","Merge 50 times"],
+      merge250:["Merge Master","Merge 250 times"],
+      tier5:["Amethyst Glow","Create a Tier 5 Amethyst"],
+      tier8:["Opal Dream","Create a Tier 8 Opal"],
+      tier10:["Starlight","Create a Tier 10 Star Diamond"],
+      tier12:["Crown Jewel","Create the Tier 12 Crown Jewel"],
+      combo4:["Combo ×4","Reach a ×4 combo"],
+      combo8:["Combo Fever ×8","Reach a ×8 combo"],
+      rich:["Coin Hoard","Hold 2,000 coins at once"],
+      score10k:["High Scorer","Reach 10,000 score in a run"],
+      quests10:["Quest Runner","Complete 10 quests"]
+    }
+  },
+  zh: {
+    title:"合成宝石", coins:"金币", score:"分数", best:"最高分",
+    quest:"任务", reward:"奖励", questDone:"任务完成！",
+    buy:"开采宝石", autoDrop:"免费宝石", ready:"已就绪！",
+    hintStart:"把两个相同的宝石拖到一起（或先点一个、再点它的同伴），就能合成更高阶的宝石！",
+    hintFull:"棋盘满了！合成一对、出售或用道具腾出空间。",
+    hintToolHammer:"锤子已就绪：点一颗宝石把它敲碎。",
+    hintToolWand:"魔法棒已就绪：点一颗宝石让它升一阶。",
+    hintSell:"出售模式：点一颗宝石换金币。",
+    hintSelected:"再点相同的宝石合成，或点空格移动。",
+    hammer:"锤子", shuffle:"洗牌", wand:"魔法棒", sell:"出售",
+    evoTitle:"进化之路", codex:"宝石图鉴", achievements:"成就", help:"玩法说明", newGame:"新对局",
+    stats:"珠宝匠档案", statMerges:"合成次数", statHighest:"最高宝石", statBought:"开采宝石",
+    statBestCombo:"最高连击", statQuests:"完成任务", statEarned:"累计赚币",
+    combo:"连击", notEnough:"金币不够！", boardFull:"棋盘满了！",
+    soldFor:"+{n} 金币", smashed:"敲碎了！", upgraded:"升级了！", shuffled:"棋盘已洗牌！",
+    newJewel:"发现新宝石！", achUnlocked:"成就解锁！",
+    codexTitle:"宝石图鉴", codexSub:"一路合成集齐全部 12 阶宝石，从小小的水晶碎片到传说中的皇冠宝石。",
+    locked:"？？？", created:"已合成 ×{n}", notYet:"尚未合成", tier:"{n} 阶",
+    achTitle:"成就", achSub:"完成壮举，赢取额外金币。",
+    helpTitle:"玩法说明",
+    helpLines:[
+      "用金币开采宝石，每 10 秒还会免费掉落一颗。",
+      "把两个相同的宝石拖到一起（或先点一个、再点它的同伴）即可合成下一阶。一共有 12 阶等你发现！",
+      "合成可得金币和分数。连续快速合成可累积连击倍率，奖励更丰厚。",
+      "完成任务可得金币和道具。锤子敲碎宝石、洗牌重排棋盘、魔法棒让宝石升阶、出售把宝石换成金币。",
+      "如果棋盘填满且没有相同的一对，本局结束——不断合成活下去！",
+      "进度会自动保存在这台设备上。"
+    ],
+    close:"关闭", resetProgress:"重置全部进度",
+    resetConfirmTitle:"重新开始？", resetConfirmSub:"这会清除本设备上的棋盘、金币、图鉴和成就。",
+    cancel:"取消", yesReset:"确认重置",
+    newConfirmTitle:"开始新对局？", newConfirmSub:"换一块新棋盘。金币、图鉴、成就和最高分都会保留。",
+    yesNew:"开始新对局",
+    stuckTitle:"棋盘卡死了！", stuckSub:"没有相同的一对，也没有空格。敲碎最低阶的 6 颗宝石继续玩，或换一块新棋盘。",
+    rescue:"敲碎最低 6 颗（免费）", freshBoard:"换新棋盘",
+    crownTitle:"皇冠宝石诞生！", crownSub:"你一路合成到了传说中的 12 阶皇冠宝石，堪称珠宝大师——继续冲刺更高的分数吧！",
+    royalBlast:"皇家爆发！",
+    questText:{
+      merges:"合成宝石 {n} 次", createTier:"合成一颗 {n} 阶宝石", buy:"开采 {n} 颗宝石",
+      earn:"累计赚取 {n} 金币", combo:"达成 ×{n} 连击", score:"分数达到 {n}",
+      highest:"拥有一颗 {n} 阶宝石", tools:"使用道具 {n} 次"
+    },
+    ach:{
+      firstMerge:["首次合成","合成任意两颗宝石"],
+      merge50:["合成匠人","合成 50 次"],
+      merge250:["合成大师","合成 250 次"],
+      tier5:["紫水晶之光","合成 5 阶紫水晶"],
+      tier8:["欧泊之梦","合成 8 阶欧泊"],
+      tier10:["星光璀璨","合成 10 阶星钻"],
+      tier12:["皇冠宝石","合成 12 阶皇冠宝石"],
+      combo4:["四连击","达成 ×4 连击"],
+      combo8:["连击狂热 ×8","达成 ×8 连击"],
+      rich:["金币宝库","同时持有 2,000 金币"],
+      score10k:["高分玩家","单局分数达到 10,000"],
+      quests10:["任务达人","完成 10 个任务"]
+    }
+  }
+};
+
+/* quest chain: [type, target, rewardCoins, rewardTool] */
+var QUESTS = [
+  ["merges",3,40,null],["buy",5,40,null],["createTier",3,60,null],["merges",10,70,"hammer"],
+  ["combo",3,90,null],["createTier",4,110,null],["earn",600,120,"shuffle"],["merges",25,150,null],
+  ["createTier",5,200,"wand"],["score",1500,220,null],["combo",5,260,"hammer"],["createTier",6,320,null],
+  ["buy",60,340,null],["merges",60,420,"shuffle"],["createTier",7,520,null],["earn",4000,600,"wand"],
+  ["combo",7,700,null],["createTier",8,900,"hammer"],["score",8000,1000,null],["merges",120,1200,"shuffle"],
+  ["createTier",9,1500,"wand"],["combo",9,1800,null],["createTier",10,2500,"hammer"],["earn",15000,3000,null],
+  ["createTier",11,4000,"wand"],["merges",250,5000,"shuffle"],["createTier",12,10000,null],
+  ["score",50000,8000,"wand"],["combo",12,8000,null],["merges",500,12000,null]
+];
+var ACHIEVEMENTS = [
+  { id:"firstMerge", stat:"merges", target:1, coins:30 },
+  { id:"merge50", stat:"merges", target:50, coins:200 },
+  { id:"merge250", stat:"merges", target:250, coins:800 },
+  { id:"tier5", stat:"highestTier", target:5, coins:150 },
+  { id:"tier8", stat:"highestTier", target:8, coins:600 },
+  { id:"tier10", stat:"highestTier", target:10, coins:1500 },
+  { id:"tier12", stat:"highestTier", target:12, coins:5000 },
+  { id:"combo4", stat:"bestCombo", target:4, coins:120 },
+  { id:"combo8", stat:"bestCombo", target:8, coins:500 },
+  { id:"rich", stat:"maxCoins", target:2000, coins:300 },
+  { id:"score10k", stat:"bestScoreRun", target:10000, coins:800 },
+  { id:"quests10", stat:"questsDone", target:10, coins:400 }
+];
+var TOOL_PRICE = { hammer:80, shuffle:120, wand:320 };
+
+/* ============================== state ============================== */
+function freshBoard() {
+  var b = new Array(CELLS).fill(0);
+  var spots = [7, 8, 12, 17, 22];
+  var tiers = [1, 1, 2, 1, 2];
+  for (var i = 0; i < spots.length; i++) b[spots[i]] = tiers[i];
+  return b;
+}
+function defaultState() {
+  return {
+    lang: null, muted: false,
+    coins: 120, score: 0, best: 0,
+    board: freshBoard(),
+    tools: { hammer: 3, shuffle: 2, wand: 1 },
+    questIdx: 0,
+    discovered: [false, true, true, false, false, false, false, false, false, false, false, false, false],
+    created: new Array(MAX_TIER + 1).fill(0),
+    ach: {},
+    stats: { merges: 0, bought: 0, earned: 0, toolsUsed: 0, bestCombo: 0, highestTier: 2, questsDone: 0, maxCoins: 120, bestScoreRun: 0 }
+  };
+}
+var S = defaultState();
+function loadSave() {
+  try {
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    var d = JSON.parse(raw), def = defaultState();
+    for (var k in def) if (d[k] !== undefined) S[k] = d[k];
+    if (!Array.isArray(S.board) || S.board.length !== CELLS) S.board = freshBoard();
+    S.board = S.board.map(function (v) { v = v | 0; return (v >= 1 && v <= MAX_TIER) ? v : 0; });
+    if (!Array.isArray(S.discovered) || S.discovered.length !== MAX_TIER + 1) S.discovered = def.discovered;
+    if (!Array.isArray(S.created) || S.created.length !== MAX_TIER + 1) S.created = def.created;
+    S.tools = Object.assign(def.tools, S.tools || {});
+    S.stats = Object.assign(def.stats, S.stats || {});
+    S.ach = S.ach || {};
+  } catch (e) { /* corrupted save: start fresh */ }
+}
+var saveTimer = null;
+function save() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(function () {
+    saveTimer = null;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+  }, 120);
+}
+window.addEventListener("beforeunload", function () {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+});
+
+/* language: ?lang= > saved > browser */
+loadSave();
+(function pickLang() {
+  var q = null;
+  try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
+  if (q === "en" || q === "zh") S.lang = q;
+  else if (S.lang !== "en" && S.lang !== "zh") {
+    var nav = (navigator.language || "en").toLowerCase();
+    S.lang = nav.indexOf("zh") === 0 ? "zh" : "en";
+  }
+})();
+function t(key) { return (I18N[S.lang] && I18N[S.lang][key]) || I18N.en[key] || key; }
+function fmt(s, n) { return String(s).replace("{n}", Number(n).toLocaleString()); }
+function tierName(tier) { return TIERS[tier][S.lang] || TIERS[tier].en; }
+
+/* ============================== gem artwork (inline SVG) ============================== */
+function starPoints(cx, cy, spikes, outer, inner) {
+  var pts = [];
+  for (var i = 0; i < spikes * 2; i++) {
+    var r = i % 2 === 0 ? outer : inner;
+    var a = (Math.PI / spikes) * i - Math.PI / 2;
+    pts.push((cx + r * Math.cos(a)).toFixed(1) + "," + (cy + r * Math.sin(a)).toFixed(1));
+  }
+  return pts.join(" ");
+}
+function gemShapeSVG(tier) {
+  var g = "url(#gemGrad" + tier + ")";
+  var stroke = 'stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linejoin="round"';
+  var facet = 'fill="rgba(255,255,255,.28)"';
+  var line = 'stroke="rgba(255,255,255,.5)" stroke-width="1.6" fill="none"';
+  var shape = TIERS[tier].shape, main = "", inner = "";
+  if (shape === "shard") {
+    main = '<polygon points="50,6 78,40 62,94 34,80 24,34" fill="' + g + '" ' + stroke + '/>';
+    inner = '<polygon points="50,6 62,94 34,80 40,36" ' + facet + '/><path d="M24,34 L78,40 M40,36 L62,94" ' + line + '/>';
+  } else if (shape === "drop") {
+    main = '<path d="M50,5 C50,5 84,44 84,64 A34,30 0 1,1 16,64 C16,44 50,5 50,5 Z" fill="' + g + '" ' + stroke + '/>';
+    inner = '<path d="M50,26 C58,40 70,54 70,66 A20,18 0 1,1 30,66 C30,54 42,40 50,26 Z" ' + facet + '/>';
+  } else if (shape === "emerald") {
+    main = '<polygon points="28,12 72,12 88,30 88,70 72,88 28,88 12,70 12,30" fill="' + g + '" ' + stroke + '/>';
+    inner = '<polygon points="34,26 66,26 74,36 74,64 66,74 34,74 26,64 26,36" ' + facet + '/><path d="M28,12 L34,26 M72,12 L66,26 M88,70 L74,64 M12,70 L26,64" ' + line + '/>';
+  } else if (shape === "hex") {
+    main = '<polygon points="50,6 88,28 88,72 50,94 12,72 12,28" fill="' + g + '" ' + stroke + '/>';
+    inner = '<polygon points="50,24 72,37 72,63 50,76 28,63 28,37" ' + facet + '/><path d="M50,6 L50,24 M88,28 L72,37 M88,72 L72,63 M50,94 L50,76 M12,72 L28,63 M12,28 L28,37" ' + line + '/>';
+  } else if (shape === "point") {
+    main = '<polygon points="22,20 78,20 92,44 50,94 8,44" fill="' + g + '" ' + stroke + '/>';
+    inner = '<polygon points="34,20 66,20 76,44 50,80 24,44" ' + facet + '/><path d="M8,44 L92,44 M34,20 L24,44 M66,20 L76,44" ' + line + '/>';
+  } else if (shape === "kite") {
+    main = '<polygon points="50,4 82,38 50,96 18,38" fill="' + g + '" ' + stroke + '/>';
+    inner = '<polygon points="50,20 68,40 50,78 32,40" ' + facet + '/><path d="M18,38 L82,38 M50,4 L50,96" ' + line + '/>';
+  } else if (shape === "heart") {
+    main = '<path d="M50,90 C18,64 8,46 8,32 A21,20 0 0,1 50,24 A21,20 0 0,1 92,32 C92,46 82,64 50,90 Z" fill="' + g + '" ' + stroke + '/>';
+    inner = '<path d="M50,74 C32,58 24,47 24,37 A13,12 0 0,1 50,32 A13,12 0 0,1 76,37 C76,47 68,58 50,74 Z" ' + facet + '/>';
+  } else if (shape === "oval") {
+    main = '<ellipse cx="50" cy="50" rx="36" ry="44" fill="' + g + '" ' + stroke + '/>';
+    inner = '<ellipse cx="50" cy="50" rx="22" ry="30" ' + facet + '/><ellipse cx="38" cy="34" rx="9" ry="14" fill="rgba(255,255,255,.55)" transform="rotate(-18 38 34)"/>';
+  } else if (shape === "diamond") {
+    main = '<polygon points="26,16 74,16 94,40 50,94 6,40" fill="' + g + '" ' + stroke + '/>';
+    inner = '<polygon points="36,16 64,16 78,40 50,76 22,40" ' + facet + '/><path d="M6,40 L94,40 M26,16 L36,40 M74,16 L64,40 M36,40 L50,94 M64,40 L50,94" ' + line + '/>';
+  } else if (shape === "star") {
+    main = '<polygon points="' + starPoints(50, 50, 5, 46, 21) + '" fill="' + g + '" ' + stroke + '/>';
+    inner = '<polygon points="' + starPoints(50, 50, 5, 28, 13) + '" ' + facet + '/><circle cx="50" cy="50" r="8" fill="rgba(255,255,255,.75)"/>';
+  } else if (shape === "royal") {
+    main = '<polygon points="50,4 82,18 96,50 82,82 50,96 18,82 4,50 18,18" fill="' + g + '" ' + stroke + '/>';
+    inner = '<polygon points="50,20 70,30 80,50 70,70 50,80 30,70 20,50 30,30" ' + facet + '/><polygon points="' + starPoints(50, 50, 4, 17, 6) + '" fill="rgba(255,255,255,.85)"/>';
+  } else if (shape === "crown") {
+    main = '<path d="M10,78 L16,34 L36,56 L50,24 L64,56 L84,34 L90,78 Z" fill="' + g + '" ' + stroke + '/>' +
+           '<rect x="10" y="78" width="80" height="11" rx="4" fill="' + g + '" ' + stroke + '/>';
+    inner = '<circle cx="16" cy="30" r="6" fill="#f43f5e" stroke="rgba(255,255,255,.6)"/>' +
+            '<circle cx="50" cy="19" r="7" fill="#38bdf8" stroke="rgba(255,255,255,.6)"/>' +
+            '<circle cx="84" cy="30" r="6" fill="#a855f7" stroke="rgba(255,255,255,.6)"/>' +
+            '<circle cx="50" cy="62" r="8" fill="#f43f5e" stroke="rgba(255,255,255,.65)" stroke-width="1.6"/>' +
+            '<circle cx="30" cy="68" r="5" fill="#22c55e"/><circle cx="70" cy="68" r="5" fill="#3b82f6"/>' +
+            '<path d="M16,78 L36,56 M84,78 L64,56 M50,78 L50,40" ' + line + '/>';
+  }
+  var sparkle = tier >= 7
+    ? '<path d="M78,14 l2.2,5.4 5.4,2.2 -5.4,2.2 -2.2,5.4 -2.2,-5.4 -5.4,-2.2 5.4,-2.2 Z" fill="rgba(255,255,255,.95)"/>'
+    : '<ellipse cx="35" cy="30" rx="7" ry="11" fill="rgba(255,255,255,.5)" transform="rotate(-22 35 30)"/>';
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">' + main + inner + sparkle + '</svg>';
+}
+function buildDefs() {
+  var html = "";
+  for (var i = 1; i <= MAX_TIER; i++) {
+    var c = TIERS[i].c;
+    html += '<linearGradient id="gemGrad' + i + '" x1="0" y1="0" x2="0.7" y2="1">' +
+      '<stop offset="0" stop-color="' + c[0] + '"/><stop offset="0.45" stop-color="' + c[1] + '"/>' +
+      '<stop offset="1" stop-color="' + c[2] + '"/></linearGradient>';
+  }
+  html += '<radialGradient id="coinGrad" cx="0.35" cy="0.3" r="0.9">' +
+    '<stop offset="0" stop-color="#fff3c4"/><stop offset="0.55" stop-color="#f5c451"/><stop offset="1" stop-color="#d97706"/></radialGradient>';
+  document.getElementById("gemDefs").innerHTML = html;
+}
+var COIN_SVG = '<svg class="coin-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="url(#coinGrad)" stroke="#b45309" stroke-width="1.6"/><path d="M12 5.5l1.7 3.6 3.9.5-2.9 2.7.8 3.9L12 14.3l-3.5 1.9.8-3.9-2.9-2.7 3.9-.5z" fill="#fff7cc"/></svg>';
+var ICONS = {
+  hammer: '<svg viewBox="0 0 24 24" fill="none" stroke="#fda4af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5-2.5 2.5-5-5z" fill="#fda4af" stroke="none"/><path d="M12 9L4.5 16.5a2.1 2.1 0 1 0 3 3L15 12"/></svg>',
+  shuffle: '<svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4l10 12h4"/><path d="M18 15l3 3-3 3"/><path d="M3 18h4l2.5-3"/><path d="M14.5 9L17 6h4"/><path d="M18 3l3 3-3 3"/></svg>',
+  wand: '<svg viewBox="0 0 24 24" fill="none" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L15 9"/><path d="M17 3l.9 2.4L20.5 6l-2.6.9L17 9.5l-.9-2.6L13.5 6l2.6-.6z" fill="#e9d5ff" stroke="none"/><path d="M20 12l.5 1.4L22 14l-1.5.5L20 16l-.5-1.5L18 14l1.5-.6z" fill="#f5c451" stroke="none"/></svg>',
+  sell: '<svg viewBox="0 0 24 24" fill="none" stroke="#f5c451" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v12M15.2 8.2c-.7-1-1.9-1.4-3.2-1.4-1.9 0-3.2 1-3.2 2.4 0 3.4 6.6 1.7 6.6 4.6 0 1.5-1.5 2.5-3.4 2.5-1.4 0-2.7-.6-3.4-1.7"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h13a1 1 0 0 1 1 1v15H6a1 1 0 0 1-1-1z"/><path d="M5 19a1 1 0 0 1 1-1h13"/><path d="M9 8h6"/></svg>',
+  medal: '<svg viewBox="0 0 24 24" fill="none" stroke="#f5c451" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="6"/><path d="M8.5 10L5 3h5l2 4 2-4h5l-3.5 7"/><path d="M12 12l.9 1.9 2.1.3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.2l2.1-.3z" fill="#f5c451" stroke="none"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.4V14"/><circle cx="12" cy="17.2" r="0.6" fill="#7dd3fc"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4.5h-4.5"/></svg>',
+  soundOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor" stroke="none"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  soundOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor" stroke="none"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+  target: '<svg viewBox="0 0 24 24" fill="none" stroke="#f5c451" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="#f5c451"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="#f5c451" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+  evo: '<svg viewBox="0 0 24 24" fill="none" stroke="#f5c451" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c6 0 4-14 12-14"/><path d="M12.5 3.5L16.5 5 15 9"/></svg>'
+};
+
+/* ============================== sound ============================== */
+var AC = null;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, dur, type, vol, delay, slideTo) {
+  if (S.muted) return;
+  var ac = audio(); if (!ac) return;
+  var t0 = ac.currentTime + (delay || 0);
+  var o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.14, t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function sfx(name, tier) {
+  if (S.muted) return;
+  if (name === "pick") tone(520, 0.08, "sine", 0.06);
+  else if (name === "drop") tone(340, 0.1, "sine", 0.09, 0, 240);
+  else if (name === "spawn") { tone(880, 0.12, "triangle", 0.09); tone(1318, 0.16, "triangle", 0.07, 0.06); }
+  else if (name === "merge") {
+    var base = 440 * Math.pow(1.059, Math.min(tier || 2, 12));
+    tone(base, 0.16, "triangle", 0.15);
+    tone(base * 1.25, 0.18, "triangle", 0.14, 0.06);
+    tone(base * 1.5, 0.26, "sine", 0.15, 0.12);
+    if ((tier || 0) >= 7) tone(base * 2, 0.4, "sine", 0.12, 0.2);
+  }
+  else if (name === "coin") { tone(1568, 0.1, "square", 0.045); tone(2093, 0.18, "square", 0.04, 0.07); }
+  else if (name === "error") tone(180, 0.18, "sawtooth", 0.06, 0, 130);
+  else if (name === "smash") { tone(140, 0.22, "sawtooth", 0.13, 0, 60); tone(900, 0.08, "square", 0.05, 0.02, 300); }
+  else if (name === "fanfare") { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.32, "triangle", 0.14, i * 0.11); }); }
+  else if (name === "quest") { tone(784, 0.14, "triangle", 0.12); tone(1047, 0.24, "triangle", 0.12, 0.1); }
+}
+
+/* ============================== economy ============================== */
+function buyCost() { return 10 + Math.min(40, Math.floor(S.stats.bought / 12) * 2); }
+function mergeCoins(tier) { return tier <= 1 ? 2 : Math.round(5 * Math.pow(2, tier - 2)); }
+function mergeScore(tier) { return Math.round(10 * Math.pow(2, Math.max(0, tier - 2))); }
+function sellValue(tier) { return Math.round(3 * Math.pow(2, tier - 1)); }
+function emptyCells() { var r = []; for (var i = 0; i < CELLS; i++) if (!S.board[i]) r.push(i); return r; }
+function randomSpawnTier(bought) {
+  var maxT = S.stats.highestTier, r = Math.random();
+  if (bought) {
+    if (maxT >= 6 && r < 0.04) return 3;
+    if (maxT >= 3 && r < 0.22) return 2;
+    return 1;
+  }
+  return (maxT >= 4 && r < 0.15) ? 2 : 1;
+}
+function addCoins(n) {
+  S.coins += n;
+  if (n > 0) { S.stats.earned += n; if (S.coins > S.stats.maxCoins) S.stats.maxCoins = S.coins; }
+}
+function addScore(n) {
+  S.score += n;
+  if (S.score > S.best) S.best = S.score;
+  if (S.score > S.stats.bestScoreRun) S.stats.bestScoreRun = S.score;
+}
+
+/* ============================== combo ============================== */
+var combo = 0, comboUntil = 0;
+function bumpCombo() {
+  var now = Date.now();
+  combo = now < comboUntil ? combo + 1 : 1;
+  comboUntil = now + COMBO_WINDOW_MS;
+  if (combo > S.stats.bestCombo) S.stats.bestCombo = combo;
+  return combo;
+}
+
+/* ============================== rendering ============================== */
+var $ = function (id) { return document.getElementById(id); };
+var boardEl, selected = -1, armedTool = null; /* 'hammer' | 'wand' | 'sell' */
+var popCells = {}, spawnCells = {};
+
+function renderBoard() {
+  var html = "";
+  for (var i = 0; i < CELLS; i++) {
+    var tier = S.board[i];
+    var cls = "cell" + (((i % COLS) + Math.floor(i / COLS)) % 2 ? " alt" : "");
+    if (i === selected) cls += " selected";
+    else if (selected >= 0 && tier && tier === S.board[selected]) cls += " match-hint";
+    html += '<div class="' + cls + '" data-i="' + i + '" role="gridcell">';
+    if (tier) {
+      var wcls = "gem-wrap" + (tier >= 9 ? " high" : "") + (popCells[i] ? " pop" : "") + (spawnCells[i] ? " spawn" : "");
+      html += '<div class="' + wcls + '" data-i="' + i + '" title="' + tierName(tier) + '">' +
+        gemShapeSVG(tier) + '<span class="tier-tag">' + tier + '</span></div>';
+    }
+    html += "</div>";
+  }
+  boardEl.innerHTML = html;
+  popCells = {}; spawnCells = {};
+}
+function renderTop() {
+  $("brandTitle").textContent = t("title");
+  $("brandGem").innerHTML = gemShapeSVG(9);
+  $("coinPill").innerHTML = COIN_SVG + '<span class="lbl">' + t("coins") + '</span> ' + S.coins.toLocaleString();
+  $("scorePill").innerHTML = '<span class="lbl">' + t("score") + '</span> ' + S.score.toLocaleString() +
+    ' <span class="lbl">· ' + t("best") + '</span> ' + S.best.toLocaleString();
+  $("soundBtn").innerHTML = S.muted ? ICONS.soundOff : ICONS.soundOn;
+  $("langBtn").textContent = S.lang === "zh" ? "EN" : "中文";
+  document.documentElement.lang = S.lang === "zh" ? "zh-CN" : "en";
+  document.title = t("title");
+}
+function questProgress(q) {
+  var type = q[0], target = q[1];
+  if (type === "merges") return S.stats.merges;
+  if (type === "buy") return S.stats.bought;
+  if (type === "earn") return S.stats.earned;
+  if (type === "combo") return S.stats.bestCombo;
+  if (type === "score") return Math.max(S.score, S.stats.bestScoreRun);
+  if (type === "tools") return S.stats.toolsUsed;
+  if (type === "createTier" || type === "highest") return S.stats.highestTier;
+  return 0;
+}
+function renderQuest() {
+  var box = $("questBox");
+  if (S.questIdx >= QUESTS.length) { box.style.display = "none"; return; }
+  box.style.display = "";
+  var q = QUESTS[S.questIdx];
+  var prog = Math.min(questProgress(q), q[1]);
+  var pct = Math.round((prog / q[1]) * 100);
+  var reward = "+" + q[2].toLocaleString() + (q[3] ? " + " + t(q[3]) : "");
+  box.innerHTML = '<span class="q-ico">' + ICONS.target + '</span>' +
+    '<div class="q-main"><div class="q-text">' + t("quest") + " " + (S.questIdx + 1) + " · " +
+      fmt(t("questText")[q[0]], q[1]) + " (" + prog.toLocaleString() + "/" + q[1].toLocaleString() + ')</div>' +
+    '<div class="q-bar"><div class="q-fill" style="width:' + pct + '%"></div></div></div>' +
+    '<div class="q-reward"><small>' + t("reward") + '</small>' + reward + " " + COIN_SVG.replace('class="coin-ico"', 'class="coin-ico" style="width:14px;height:14px;vertical-align:-2px"') + "</div>";
+}
+function renderControls() {
+  var cost = buyCost();
+  var buy = $("buyBtn");
+  buy.innerHTML = gemShapeSVG(1).replace("<svg", '<svg style="width:30px;height:30px"') +
+    "<span>" + t("buy") + '</span><span class="cost">' + COIN_SVG + cost + "</span>";
+  buy.disabled = S.coins < cost || emptyCells().length === 0;
+  $("autoLbl").textContent = t("autoDrop");
+  var tools = ["hammer", "shuffle", "wand", "sell"];
+  $("toolsRow").innerHTML = tools.map(function (tool) {
+    var armed = armedTool === tool ? " armed" : "";
+    var badge = tool === "sell" ? "" : '<span class="t-count">' + S.tools[tool] + "</span>";
+    var price = tool === "sell" ? "" : '<span class="t-price">' + COIN_SVG + TOOL_PRICE[tool] + "</span>";
+    return '<button type="button" class="tool-btn' + armed + '" data-tool="' + tool + '">' + badge +
+      ICONS[tool] + '<span class="t-name">' + t(tool) + "</span>" + price + "</button>";
+  }).join("");
+}
+function renderSide() {
+  $("evoTitle").innerHTML = ICONS.evo + t("evoTitle");
+  var evo = "";
+  for (var i = 1; i <= MAX_TIER; i++) {
+    if (i > 1) evo += '<span class="arrow">›</span>';
+    evo += '<span class="evo-gem' + (S.discovered[i] ? "" : " locked") + '" title="' +
+      (S.discovered[i] ? tierName(i) : t("locked")) + '">' + gemShapeSVG(i) + "</span>";
+  }
+  $("evoRow").innerHTML = evo;
+  $("codexBtn").innerHTML = ICONS.book + t("codex");
+  $("achBtn").innerHTML = ICONS.medal + t("achievements");
+  $("helpBtn").innerHTML = ICONS.help + t("help");
+  $("newBtn").innerHTML = ICONS.refresh + t("newGame");
+  $("statsTitle").innerHTML = ICONS.chart + t("stats");
+  var rows = [
+    [t("statMerges"), S.stats.merges.toLocaleString()],
+    [t("statHighest"), tierName(S.stats.highestTier)],
+    [t("statBought"), S.stats.bought.toLocaleString()],
+    [t("statBestCombo"), "×" + Math.max(1, S.stats.bestCombo)],
+    [t("statQuests"), S.stats.questsDone.toLocaleString()],
+    [t("statEarned"), S.stats.earned.toLocaleString()]
+  ];
+  $("statsGrid").innerHTML = rows.map(function (r) {
+    return '<div class="s-row"><span class="s-k">' + r[0] + '</span><span class="s-v">' + r[1] + "</span></div>";
+  }).join("");
+}
+function renderHint() {
+  var el = $("hintLine");
+  if (armedTool === "hammer") el.textContent = t("hintToolHammer");
+  else if (armedTool === "wand") el.textContent = t("hintToolWand");
+  else if (armedTool === "sell") el.textContent = t("hintSell");
+  else if (selected >= 0) el.textContent = t("hintSelected");
+  else if (emptyCells().length === 0) el.textContent = t("hintFull");
+  else el.textContent = t("hintStart");
+}
+function renderAll() { renderTop(); renderQuest(); renderBoard(); renderControls(); renderSide(); renderHint(); }
+
+/* ============================== fx ============================== */
+function cellCenter(i) {
+  var cell = boardEl.children[i];
+  if (!cell) return { x: 0, y: 0 };
+  return { x: cell.offsetLeft + cell.offsetWidth / 2, y: cell.offsetTop + cell.offsetHeight / 2, size: cell.offsetWidth };
+}
+function burst(i, tier, big) {
+  var c = cellCenter(i), colors = TIERS[tier].c.concat(["#ffffff", "#ffe9a8"]);
+  var n = big ? 34 : 16;
+  for (var k = 0; k < n; k++) {
+    var p = document.createElement("span");
+    p.className = "particle";
+    var sz = 4 + Math.random() * (big ? 8 : 6);
+    p.style.width = sz + "px"; p.style.height = sz + "px";
+    p.style.left = c.x + "px"; p.style.top = c.y + "px";
+    p.style.background = colors[k % colors.length];
+    p.style.boxShadow = "0 0 8px " + colors[k % colors.length];
+    boardEl.appendChild(p);
+    var ang = Math.random() * Math.PI * 2, dist = (0.5 + Math.random() * 0.9) * c.size * (big ? 1.5 : 1);
+    p.animate([
+      { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+      { transform: "translate(" + (Math.cos(ang) * dist - sz / 2) + "px," + (Math.sin(ang) * dist - sz / 2) + "px) scale(0.15)", opacity: 0 }
+    ], { duration: 520 + Math.random() * 380, easing: "cubic-bezier(.15,.8,.4,1)" }).onfinish = (function (el) {
+      return function () { el.remove(); };
+    })(p);
+  }
+}
+function floatText(i, text, color) {
+  var c = cellCenter(i);
+  var el = document.createElement("span");
+  el.className = "float-text"; el.textContent = text;
+  if (color) el.style.color = color;
+  el.style.left = c.x + "px"; el.style.top = (c.y - c.size * 0.32) + "px";
+  boardEl.appendChild(el);
+  el.animate([
+    { transform: "translate(-50%,-50%) scale(.8)", opacity: 0 },
+    { transform: "translate(-50%,-90%) scale(1.12)", opacity: 1, offset: 0.25 },
+    { transform: "translate(-50%,-190%) scale(1)", opacity: 0 }
+  ], { duration: 1050, easing: "ease-out" }).onfinish = function () { el.remove(); };
+}
+function toast(msg) {
+  var box = $("toasts");
+  var el = document.createElement("div");
+  el.className = "toast"; el.textContent = msg;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(function () { el.classList.add("out"); setTimeout(function () { el.remove(); }, 380); }, 2600);
+}
+
+/* ============================== modal ============================== */
+function openModal(html) { $("modalBox").innerHTML = html; $("overlay").classList.add("open"); }
+function closeModal() { $("overlay").classList.remove("open"); }
+$("overlay").addEventListener("click", function (e) { if (e.target === $("overlay")) closeModal(); });
+
+function showCodex() {
+  var items = "";
+  for (var i = 1; i <= MAX_TIER; i++) {
+    var got = S.discovered[i];
+    items += '<div class="codex-item' + (got ? "" : " locked") + '"><div class="c-gem">' + gemShapeSVG(i) + "</div>" +
+      '<div class="c-name">' + (got ? tierName(i) : t("locked")) + "</div>" +
+      '<div class="c-meta">' + fmt(t("tier"), i) + " · " + (got ? fmt(t("created"), S.created[i]) : t("notYet")) + "</div></div>";
+  }
+  openModal("<h2>" + t("codexTitle") + '</h2><p class="sub">' + t("codexSub") + '</p><div class="codex-grid">' +
+    items + '</div><div class="close-row"><button class="big-btn" data-close>' + t("close") + "</button></div>");
+}
+function showAchievements() {
+  var items = ACHIEVEMENTS.map(function (a) {
+    var done = !!S.ach[a.id];
+    var prog = Math.min(S.stats[a.stat] || 0, a.target);
+    var txt = t("ach")[a.id];
+    return '<div class="ach-item' + (done ? " done" : "") + '"><span class="a-medal">' + ICONS.medal + "</span>" +
+      '<div class="a-main"><div class="a-name">' + txt[0] + '</div><div class="a-desc">' + txt[1] +
+      " · +" + a.coins.toLocaleString() + " " + t("coins") + '</div></div>' +
+      '<span class="a-prog">' + prog.toLocaleString() + "/" + a.target.toLocaleString() + "</span></div>";
+  }).join("");
+  openModal("<h2>" + t("achTitle") + '</h2><p class="sub">' + t("achSub") + '</p><div class="ach-list">' +
+    items + '</div><div class="close-row"><button class="big-btn" data-close>' + t("close") + "</button></div>");
+}
+function showHelp() {
+  openModal("<h2>" + t("helpTitle") + '</h2><ul class="help-list">' +
+    t("helpLines").map(function (l) { return "<li>" + l + "</li>"; }).join("") +
+    '</ul><div class="close-row"><button class="ghost-btn" id="resetBtn">' + t("resetProgress") +
+    '</button><button class="big-btn" data-close>' + t("close") + "</button></div>");
+  $("resetBtn").addEventListener("click", function () {
+    openModal("<h2>" + t("resetConfirmTitle") + '</h2><p class="sub">' + t("resetConfirmSub") + "</p>" +
+      '<div class="close-row"><button class="ghost-btn" data-close>' + t("cancel") +
+      '</button><button class="big-btn" id="yesResetBtn">' + t("yesReset") + "</button></div>");
+    $("yesResetBtn").addEventListener("click", function () {
+      var lang = S.lang, muted = S.muted;
+      S = defaultState(); S.lang = lang; S.muted = muted;
+      selected = -1; armedTool = null; combo = 0;
+      closeModal(); renderAll(); save();
+    });
+  });
+}
+function showStuck() {
+  openModal('<div class="center"><div class="celebrate-gem">' + gemShapeSVG(5) + "</div><h2>" + t("stuckTitle") +
+    '</h2><p class="sub">' + t("stuckSub") + "</p></div>" +
+    '<div class="close-row"><button class="ghost-btn" id="freshBtn">' + t("freshBoard") +
+    '</button><button class="big-btn" id="rescueBtn">' + t("rescue") + "</button></div>");
+  $("rescueBtn").addEventListener("click", function () {
+    var idx = [];
+    for (var i = 0; i < CELLS; i++) if (S.board[i]) idx.push(i);
+    idx.sort(function (a, b) { return S.board[a] - S.board[b]; });
+    idx.slice(0, 6).forEach(function (i) { burst(i, S.board[i]); S.board[i] = 0; });
+    sfx("smash"); closeModal(); selected = -1; renderAll(); save();
+  });
+  $("freshBtn").addEventListener("click", function () {
+    S.board = freshBoard(); S.score = 0; selected = -1; armedTool = null;
+    closeModal(); renderAll(); save();
+  });
+}
+function showCrown() {
+  openModal('<div class="center"><div class="celebrate-gem">' + gemShapeSVG(12) + "</div><h2>" + t("crownTitle") +
+    '</h2><p class="sub">' + t("crownSub") + "</p></div>" +
+    '<div class="close-row"><button class="big-btn" data-close>' + t("close") + "</button></div>");
+}
+document.addEventListener("click", function (e) {
+  if (e.target.closest && e.target.closest("[data-close]")) closeModal();
+});
+
+/* ============================== progression ============================== */
+function checkQuests() {
+  var guard = 0;
+  while (S.questIdx < QUESTS.length && guard++ < 10) {
+    var q = QUESTS[S.questIdx];
+    if (questProgress(q) < q[1]) break;
+    S.questIdx++; S.stats.questsDone++;
+    addCoins(q[2]);
+    if (q[3]) S.tools[q[3]]++;
+    toast("★ " + t("questDone") + " +" + q[2].toLocaleString() + " " + t("coins") + (q[3] ? " + " + t(q[3]) : ""));
+    sfx("quest");
+  }
+}
+function checkAchievements() {
+  ACHIEVEMENTS.forEach(function (a) {
+    if (!S.ach[a.id] && (S.stats[a.stat] || 0) >= a.target) {
+      S.ach[a.id] = true;
+      addCoins(a.coins);
+      toast("🏅 " + t("achUnlocked") + " " + t("ach")[a.id][0] + " +" + a.coins.toLocaleString());
+      sfx("fanfare");
+    }
+  });
+}
+function afterChange() {
+  checkQuests(); checkAchievements();
+  renderAll(); save();
+  checkStuck();
+}
+function hasPair() {
+  var seen = {};
+  for (var i = 0; i < CELLS; i++) {
+    var v = S.board[i];
+    if (v && seen[v]) return true;
+    if (v) seen[v] = true;
+  }
+  return false;
+}
+var stuckShown = false;
+function checkStuck() {
+  if (emptyCells().length === 0 && !hasPair()) {
+    if (!stuckShown) { stuckShown = true; setTimeout(showStuck, 450); }
+  } else stuckShown = false;
+}
+function discover(tier, cellIdx) {
+  S.created[tier]++;
+  if (tier > S.stats.highestTier) S.stats.highestTier = tier;
+  if (!S.discovered[tier]) {
+    S.discovered[tier] = true;
+    toast("✦ " + t("newJewel") + " " + tierName(tier) + "!");
+    if (tier === MAX_TIER) { sfx("fanfare"); setTimeout(showCrown, 500); }
+  }
+}
+
+/* ============================== actions ============================== */
+function spawnJewel(bought) {
+  var empties = emptyCells();
+  if (!empties.length) return -1;
+  var i = empties[Math.floor(Math.random() * empties.length)];
+  var tier = randomSpawnTier(bought);
+  S.board[i] = tier;
+  spawnCells[i] = true;
+  if (tier > S.stats.highestTier) S.stats.highestTier = tier;
+  S.discovered[tier] = true;
+  S.created[tier]++;
+  return i;
+}
+function buyJewel() {
+  var cost = buyCost();
+  if (emptyCells().length === 0) { toast(t("boardFull")); sfx("error"); return; }
+  if (S.coins < cost) { toast(t("notEnough")); sfx("error"); return; }
+  S.coins -= cost; S.stats.bought++;
+  var i = spawnJewel(true);
+  sfx("spawn");
+  if (i >= 0) burst(i, S.board[i]);
+  afterChange();
+}
+function doMerge(from, to) {
+  var tier = S.board[from];
+  S.board[from] = 0;
+  var c = bumpCombo();
+  var mult = Math.min(c, 12);
+  if (tier >= MAX_TIER) {
+    /* two Crown Jewels: Royal Blast, one crown remains */
+    S.board[to] = MAX_TIER;
+    popCells[to] = true;
+    var blastCoins = 5000, blastScore = 10000 * mult;
+    addCoins(blastCoins); addScore(blastScore);
+    S.stats.merges++;
+    renderAll();
+    burst(to, MAX_TIER, true);
+    floatText(to, t("royalBlast") + " +" + blastCoins.toLocaleString(), "#ffd166");
+    sfx("fanfare");
+    afterChange();
+    return;
+  }
+  var next = tier + 1;
+  S.board[to] = next;
+  popCells[to] = true;
+  S.stats.merges++;
+  var coins = mergeCoins(next) * mult;
+  var score = mergeScore(next) * mult;
+  addCoins(coins); addScore(score);
+  discover(next, to);
+  renderAll();
+  burst(to, next, next >= 8);
+  floatText(to, "+" + coins.toLocaleString() + " ●", "#ffe9a8");
+  if (c >= 2) floatText(to, "×" + c + " " + t("combo"), "#ffd166");
+  sfx("merge", next);
+  if (next >= 6) setTimeout(function () { sfx("coin"); }, 160);
+  afterChange();
+}
+function useToolOn(tool, i) {
+  var tier = S.board[i];
+  if (!tier) return false;
+  if (tool === "sell") {
+    var v = sellValue(tier);
+    S.board[i] = 0;
+    addCoins(v);
+    renderAll(); floatText(i, fmt(t("soldFor"), v), "#ffe9a8"); sfx("coin");
+    afterChange();
+    return true;
+  }
+  if (S.tools[tool] <= 0) {
+    if (S.coins >= TOOL_PRICE[tool]) {
+      S.coins -= TOOL_PRICE[tool]; S.tools[tool]++;
+    } else { toast(t("notEnough")); sfx("error"); return false; }
+  }
+  S.tools[tool]--; S.stats.toolsUsed++;
+  if (tool === "hammer") {
+    S.board[i] = 0;
+    renderAll(); burst(i, tier); floatText(i, t("smashed"), "#fda4af"); sfx("smash");
+  } else if (tool === "wand") {
+    if (tier >= MAX_TIER) { S.tools[tool]++; S.stats.toolsUsed--; sfx("error"); return false; }
+    S.board[i] = tier + 1; popCells[i] = true;
+    discover(tier + 1, i);
+    renderAll(); burst(i, tier + 1, tier + 1 >= 8); floatText(i, t("upgraded"), "#e9d5ff"); sfx("merge", tier + 1);
+  }
+  afterChange();
+  return true;
+}
+function doShuffle() {
+  if (S.tools.shuffle <= 0) {
+    if (S.coins >= TOOL_PRICE.shuffle) { S.coins -= TOOL_PRICE.shuffle; S.tools.shuffle++; }
+    else { toast(t("notEnough")); sfx("error"); return; }
+  }
+  S.tools.shuffle--; S.stats.toolsUsed++;
+  var gems = S.board.filter(function (v) { return v > 0; });
+  for (var i = gems.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = gems[i]; gems[i] = gems[j]; gems[j] = tmp;
+  }
+  var all = gems.concat(new Array(CELLS - gems.length).fill(0));
+  for (var k = all.length - 1; k > 0; k--) {
+    var m = Math.floor(Math.random() * (k + 1));
+    var t2 = all[k]; all[k] = all[m]; all[m] = t2;
+  }
+  S.board = all;
+  selected = -1;
+  sfx("spawn"); toast(t("shuffled"));
+  afterChange();
+}
+
+/* tap / drop resolution: act on cell `to` with source `from` (from<0 = plain tap) */
+function resolveTap(i) {
+  if (armedTool) {
+    if (S.board[i] && useToolOn(armedTool, i)) { /* keep armed for repeat use */ }
+    renderHint();
+    return;
+  }
+  if (selected < 0) {
+    if (S.board[i]) { selected = i; sfx("pick"); renderBoard(); renderHint(); }
+    return;
+  }
+  if (i === selected) { selected = -1; renderBoard(); renderHint(); return; }
+  var from = selected; selected = -1;
+  moveOrMerge(from, i);
+}
+function moveOrMerge(from, to) {
+  if (from === to) { renderBoard(); renderHint(); return; }
+  var a = S.board[from], b = S.board[to];
+  if (!a) return;
+  if (!b) {
+    S.board[to] = a; S.board[from] = 0;
+    sfx("drop"); renderAll(); save();
+  } else if (a === b) {
+    doMerge(from, to);
+  } else {
+    S.board[to] = a; S.board[from] = b;
+    sfx("drop"); renderAll(); save();
+  }
+  renderHint();
+}
+
+/* ============================== input: drag + tap ============================== */
+var drag = null;
+function cellIndexAt(x, y) {
+  var r = boardEl.getBoundingClientRect();
+  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return -1;
+  var col = Math.floor(((x - r.left) / r.width) * COLS);
+  var row = Math.floor(((y - r.top) / r.height) * ROWS);
+  col = Math.max(0, Math.min(COLS - 1, col));
+  row = Math.max(0, Math.min(ROWS - 1, row));
+  return row * COLS + col;
+}
+function clearDropHints() {
+  boardEl.querySelectorAll(".drop-hint").forEach(function (el) { el.classList.remove("drop-hint"); });
+}
+boardEl = $("board");
+boardEl.addEventListener("pointerdown", function (e) {
+  audio();
+  var i = cellIndexAt(e.clientX, e.clientY);
+  if (i < 0) return;
+  drag = { from: i, x0: e.clientX, y0: e.clientY, active: false, ghost: null, pointerId: e.pointerId };
+  try { boardEl.setPointerCapture(e.pointerId); } catch (err) {}
+});
+boardEl.addEventListener("pointermove", function (e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (!drag.active && Math.hypot(dx, dy) > 12 && S.board[drag.from] && !armedTool) {
+    drag.active = true;
+    selected = -1;
+    var size = boardEl.children[drag.from].offsetWidth;
+    var ghost = document.createElement("div");
+    ghost.className = "drag-ghost";
+    ghost.style.width = size + "px"; ghost.style.height = size + "px";
+    ghost.innerHTML = gemShapeSVG(S.board[drag.from]);
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    var src = boardEl.querySelector('.gem-wrap[data-i="' + drag.from + '"]');
+    if (src) src.classList.add("drag-src");
+    sfx("pick");
+  }
+  if (drag.active && drag.ghost) {
+    drag.ghost.style.left = e.clientX + "px";
+    drag.ghost.style.top = e.clientY + "px";
+    clearDropHints();
+    var over = cellIndexAt(e.clientX, e.clientY);
+    if (over >= 0 && over !== drag.from) boardEl.children[over].classList.add("drop-hint");
+  }
+});
+function endDrag(e, cancelled) {
+  if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
+  var d = drag; drag = null;
+  if (d.ghost) d.ghost.remove();
+  clearDropHints();
+  if (cancelled) { renderBoard(); return; }
+  if (d.active) {
+    var to = cellIndexAt(e.clientX, e.clientY);
+    if (to >= 0 && to !== d.from) moveOrMerge(d.from, to);
+    else renderBoard();
+  } else {
+    resolveTap(d.from);
+  }
+}
+boardEl.addEventListener("pointerup", function (e) { endDrag(e, false); });
+boardEl.addEventListener("pointercancel", function (e) { endDrag(e, true); });
+boardEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+/* ============================== controls wiring ============================== */
+$("buyBtn").addEventListener("click", function () { audio(); buyJewel(); });
+$("toolsRow").addEventListener("click", function (e) {
+  var btn = e.target.closest ? e.target.closest("[data-tool]") : null;
+  if (!btn) return;
+  audio();
+  var tool = btn.getAttribute("data-tool");
+  if (tool === "shuffle") { armedTool = null; doShuffle(); return; }
+  armedTool = armedTool === tool ? null : tool;
+  selected = -1;
+  sfx("pick");
+  renderControls(); renderBoard(); renderHint();
+});
+$("codexBtn").addEventListener("click", showCodex);
+$("achBtn").addEventListener("click", showAchievements);
+$("helpBtn").addEventListener("click", showHelp);
+$("newBtn").addEventListener("click", function () {
+  openModal("<h2>" + t("newConfirmTitle") + '</h2><p class="sub">' + t("newConfirmSub") + "</p>" +
+    '<div class="close-row"><button class="ghost-btn" data-close>' + t("cancel") +
+    '</button><button class="big-btn" id="yesNewBtn">' + t("yesNew") + "</button></div>");
+  $("yesNewBtn").addEventListener("click", function () {
+    S.board = freshBoard(); S.score = 0; selected = -1; armedTool = null; combo = 0;
+    closeModal(); renderAll(); save();
+  });
+});
+$("soundBtn").addEventListener("click", function () {
+  S.muted = !S.muted; renderTop(); save();
+  if (!S.muted) sfx("spawn");
+});
+$("langBtn").addEventListener("click", function () {
+  S.lang = S.lang === "zh" ? "en" : "zh";
+  renderAll(); save();
+});
+
+/* ============================== timers ============================== */
+var autoAt = Date.now() + AUTO_DROP_MS;
+setInterval(function () {
+  var now = Date.now();
+  var remain = autoAt - now;
+  if (remain <= 0) {
+    if (emptyCells().length > 0 && !$("overlay").classList.contains("open")) {
+      var i = spawnJewel(false);
+      if (i >= 0) { renderAll(); burst(i, S.board[i]); sfx("spawn"); save(); checkStuck(); }
+      autoAt = now + AUTO_DROP_MS;
+    } else {
+      remain = 0;
+      $("autoSecs").textContent = t("ready");
+    }
+  }
+  if (remain > 0) $("autoSecs").textContent = Math.ceil(remain / 1000) + "s";
+  $("autoFill").style.width = Math.max(0, Math.min(100, (1 - remain / AUTO_DROP_MS) * 100)) + "%";
+  /* combo meter */
+  var badge = $("comboBadge"), meter = $("comboMeter");
+  if (combo >= 2 && now < comboUntil) {
+    badge.textContent = "×" + Math.min(combo, 12) + " " + t("combo");
+    badge.classList.add("on"); meter.classList.add("on");
+    $("comboFill").style.width = ((comboUntil - now) / COMBO_WINDOW_MS * 100) + "%";
+  } else {
+    badge.classList.remove("on"); meter.classList.remove("on");
+    if (now >= comboUntil) combo = 0;
+  }
+}, 120);
+
+/* ============================== init ============================== */
+(function init() {
+  buildDefs();
+  var bg = $("sparkleBg"), html = "";
+  for (var i = 0; i < 42; i++) {
+    html += '<i style="left:' + (Math.random() * 100) + "%;top:" + (Math.random() * 100) +
+      "%;animation-delay:" + (Math.random() * 3.6).toFixed(2) + 's"></i>';
+  }
+  bg.innerHTML = html;
+  renderAll();
+  checkStuck();
+  save();
+})();
+</script>
+</body>
+</html>
